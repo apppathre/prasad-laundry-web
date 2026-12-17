@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SWACHHA Laundry — Next.js UI
 
-## Getting Started
+Customer, rider, and admin UI in one Next.js app.
 
-First, run the development server:
+**API (separate repo):** `C:\xampp\htdocs\prasad-laundry-admin-app`
+
+## Stack
+
+- Next.js 15 (App Router, Turbopack in `npm run dev`)
+- Tailwind CSS 3 + theme (light / dark / system)
+- Radix + shadcn-style components, Lucide icons
+- Static export (`output: 'export'`) for Hostinger
+
+## Run locally
 
 ```bash
+# 1) API
+C:\xampp\htdocs\prasad-laundry-admin-app\scripts\serve84.bat
+
+# 2) UI
+cd C:\react\prasad-laundry-web
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000/login/
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`.env.local`:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api/v1
+```
 
-## Learn More
+## Roles
 
-To learn more about Next.js, take a look at the following resources:
+| User | Opens |
+|------|--------|
+| `client@swachha.local` | `/app` |
+| `rider@swachha.local` | `/rider` |
+| `admin@swachha.local` | `/admin` |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Password: `password`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Production (Hostinger)
 
-## Deploy on Vercel
+```bash
+npm run build
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Upload the `out/` folder. Set `NEXT_PUBLIC_API_BASE_URL` to your live API **before** building.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Repos — what to keep
+
+| Keep | Purpose |
+|------|---------|
+| `prasad-laundry-web` | **UI only** (this repo) |
+| `prasad-laundry-admin-app` | **API + database** |
+
+**Do not use for UI:** `prasad-laundry-client-app`, `prasad-laundry-rider-app` (old Vite apps).
+
+See [REPOS.md](./REPOS.md) for the short maintenance map.

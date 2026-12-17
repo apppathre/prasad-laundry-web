@@ -1,26 +1,104 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --sw-bg: 244 247 251;
+  --sw-fg: 11 31 58;
+  --sw-card: 255 255 255;
+  --sw-muted: 92 107 122;
+  --sw-border: 227 234 242;
+  --sw-nav: 255 255 255;
+  --sw-nav-elevated: 255 255 255;
+  --sw-nav-border: 227 234 242;
+  --sw-nav-blur: 18px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+.dark {
+  --sw-bg: 7 15 28;
+  --sw-fg: 236 242 248;
+  --sw-card: 15 27 46;
+  --sw-muted: 148 163 184;
+  --sw-border: 36 52 74;
+  --sw-nav: 15 27 46;
+  --sw-nav-elevated: 18 32 52;
+  --sw-nav-border: 48 68 96;
+  --sw-nav-blur: 22px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.sw-gradient {
+  background:
+    radial-gradient(700px 320px at 100% -10%, rgba(126, 200, 227, 0.18), transparent 55%),
+    radial-gradient(480px 240px at 0% 0%, rgba(212, 115, 44, 0.08), transparent 50%),
+    rgb(var(--sw-bg));
+}
+
+.dark .sw-gradient {
+  background:
+    radial-gradient(700px 320px at 100% -10%, rgba(126, 200, 227, 0.12), transparent 55%),
+    radial-gradient(480px 240px at 0% 10%, rgba(212, 115, 44, 0.1), transparent 50%),
+    rgb(var(--sw-bg));
+}
+
+/* Elevated glass used by floating nav / cards */
+.sw-nav-glass {
+  background: rgb(var(--sw-nav-elevated) / 0.92);
+  border-color: rgb(var(--sw-nav-border) / 0.85);
+  backdrop-filter: blur(var(--sw-nav-blur));
+  -webkit-backdrop-filter: blur(var(--sw-nav-blur));
+}
+
+.dark .sw-nav-glass {
+  background: rgb(var(--sw-nav-elevated) / 0.9);
+}
+
+@keyframes sw-tab-pop {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes sw-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes sw-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.sw-tab-pop {
+  animation: sw-tab-pop 160ms ease-out;
+}
+
+.sw-drawer-panel {
+  animation: sw-drawer-in 200ms ease-out;
+}
+
+.sw-drawer-scrim {
+  animation: sw-scrim-in 180ms ease-out;
 }
