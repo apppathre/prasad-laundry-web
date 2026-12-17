@@ -11,6 +11,7 @@ import {
   Factory,
   LayoutDashboard,
   ListTree,
+  MapPin,
   Package,
   Ruler,
   Settings,
@@ -38,6 +39,7 @@ const dailyNav: NavItem[] = [
   { href: "/admin/clients/", label: "Clients", icon: Users, hint: "Retail & commercial" },
   { href: "/admin/labour/", label: "Labour sheet", icon: ClipboardList, hint: "Attendance & pay" },
   { href: "/admin/settlements/", label: "Settlements", icon: Banknote, hint: "Rider cash" },
+  { href: "/admin/riders/", label: "Rider map", icon: MapPin, hint: "Live last-seen GPS" },
   { href: "/admin/accounts/", label: "Accounts", icon: Wallet, hint: "Money overview" },
 ];
 
@@ -51,7 +53,7 @@ const mastersNav: NavItem[] = [
 ];
 
 const systemNav: NavItem[] = [
-  { href: "/admin/settings/", label: "Settings", icon: Settings, hint: "Currency & bank" },
+  { href: "/admin/settings/", label: "Settings", icon: Settings, hint: "Brand, site & bank" },
   { href: "/admin/menus/", label: "Menus", icon: ListTree, hint: "Nav metadata" },
 ];
 
@@ -197,7 +199,7 @@ export const adminQuickLinks = [
   { href: "/admin/orders/", label: "Orders", icon: ClipboardList, tone: "copper" as const },
   { href: "/admin/plant/", label: "Plant floor", icon: Factory, tone: "water" as const },
   { href: "/admin/clients/", label: "Clients", icon: Users, tone: "navy" as const },
-  { href: "/admin/rates/", label: "Rates", icon: Tags, tone: "copper" as const },
+  { href: "/admin/riders/", label: "Rider map", icon: MapPin, tone: "copper" as const },
   { href: "/admin/labour/", label: "Labour", icon: Boxes, tone: "water" as const },
   { href: "/admin/settlements/", label: "Settlements", icon: Banknote, tone: "navy" as const },
 ];

@@ -2,11 +2,22 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { MapPin } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { adminQuickLinks } from "@/components/admin/AdminNav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+
+type RiderLoc = {
+  rider_id: number;
+  rider_name?: string;
+  phone?: string | null;
+  lat: number;
+  lng: number;
+  accuracy?: number | null;
+  recorded_at?: string;
+};
 
 export default function AdminDashboardPage() {
   const [data, setData] = useState<{
@@ -17,9 +28,14 @@ export default function AdminDashboardPage() {
     revenue_today_label?: string;
     revenue_today?: number;
   } | null>(null);
+  const [locations, setLocations] = useState<RiderLoc[]>([]);
 
   useEffect(() => {
     adminApi.dashboard().then(setData).catch(() => setData(null));
+    adminApi
+      .riderLocations()
+      .then((res) => setLocations(res.data || []))
+      .catch(() => setLocations([]));
   }, []);
 
   if (!data) {
@@ -86,6 +102,48 @@ export default function AdminDashboardPage() {
             </Link>
           ))}
         </div>
+      </div>
+
+      <div>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Rider last seen</h2>
+          <Link href="/admin/riders/" className="text-xs font-semibold text-copper hover:underline">
+            Full map view
+          </Link>
+        </div>
+        {locations.length === 0 ? (
+          <Card>
+            <CardContent className="p-4 text-sm text-muted">
+              No GPS pings yet. When a rider opens the Android/PWA run sheet with location on, last points appear here.
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {locations.slice(0, 6).map((loc) => (
+              <Card key={loc.rider_id}>
+                <CardContent className="space-y-1 p-4">
+                  <p className="font-semibold">{loc.rider_name || `Rider #${loc.rider_id}`}</p>
+                  <p className="flex items-center gap-1.5 text-xs text-muted">
+                    <MapPin className="h-3.5 w-3.5 text-copper" />
+                    {loc.lat.toFixed(5)}, {loc.lng.toFixed(5)}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {loc.recorded_at ? new Date(loc.recorded_at).toLocaleString() : "—"}
+                    {loc.accuracy != null ? ` · ±${Math.round(loc.accuracy)}m` : ""}
+                  </p>
+                  <a
+                    className="inline-block text-xs font-semibold text-copper hover:underline"
+                    href={`https://www.google.com/maps?q=${loc.lat},${loc.lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open map
+                  </a>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

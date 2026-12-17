@@ -4,10 +4,13 @@
 
 | Repo | Path | Role |
 |------|------|------|
-| **UI** | `C:\react\prasad-laundry-web` | Only frontend — Next.js client + rider + admin |
-| **API** | `C:\xampp\htdocs\prasad-laundry-admin-app` | Laravel API, MySQL, Sanctum, business logic |
+| **UI / PWA** | `C:\react\prasad-laundry-web` | Next.js client + rider + admin (installable PWA) |
+| **API** | `C:\xampp\htdocs\prasad-laundry-admin-app` | Laravel API, MySQL, Sanctum, FCM + GPS endpoints |
+| **Android shell** | `C:\react\prasad-laundry-android` | Capacitor wrapper — FCM push + GPS; loads hosted PWA URL |
 
-Open the app at `http://localhost:3000`. Point `.env.local` at the API (`NEXT_PUBLIC_API_BASE_URL`).
+Open the app at `http://localhost:3000`. Point `.env.local` at the API (`NEXT_PUBLIC_API_BASE_URL`).  
+PWA deploy: [HOSTINGER_PWA.md](./HOSTINGER_PWA.md). Play internal: `prasad-laundry-android/PLAY_INTERNAL.md`.  
+Assets / what deploy must not wipe: [ASSETS.md](./ASSETS.md).
 
 ## Do not use for UI (deprecated)
 

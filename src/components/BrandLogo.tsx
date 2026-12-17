@@ -1,6 +1,7 @@
 "use client";
 
 import { useTheme } from "@/context/ThemeContext";
+import { useBranding } from "@/context/BrandingContext";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -11,15 +12,16 @@ type Props = {
 };
 
 /**
- * Uses split assets from the official dual logo sheet:
- * - logo-light.png → navy wordmark (for light backgrounds)
- * - logo-dark.png  → white wordmark (for dark backgrounds)
- * Never stretches/crops the mark; object-contain only.
+ * App-wide brand mark.
+ * Uses Admin → Settings uploads when set; otherwise packaged /logo-light.png and /logo-dark.png.
+ * - light asset → navy wordmark for light backgrounds
+ * - dark asset → white wordmark for dark backgrounds
  */
 export default function BrandLogo({ className, force, alt = "SWACHHA Laundry" }: Props) {
   const { resolved } = useTheme();
+  const { logoLight, logoDark } = useBranding();
   const variant = force ?? resolved;
-  const src = variant === "dark" ? "/logo-dark.png" : "/logo-light.png";
+  const src = variant === "dark" ? logoDark : logoLight;
 
   return (
     // eslint-disable-next-line @next/next/no-img-element

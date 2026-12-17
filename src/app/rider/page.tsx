@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { ClipboardList, LogOut, MapPin, Phone, RefreshCw } from "lucide-react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ClipboardList, LogOut, MapPin, Navigation, Phone, RefreshCw } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { riderApi } from "@/lib/api";
+import { getCurrentPosition, isNativeApp, keepAwake, registerPushNotifications } from "@/lib/native";
+import { enqueueLocation, enqueueStatus, flushQueue, queueLength } from "@/lib/offlineQueue";
 import BrandLogo from "@/components/BrandLogo";
 import ThemeToggle from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 type Task = {
   id: number;
@@ -40,13 +43,35 @@ const DELIVERY_NEXT: Record<string, { label: string; status: string }> = {
 };
 
 export default function RiderPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="sw-gradient mx-auto min-h-dvh max-w-md p-4">
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="mt-3 h-36 w-full" />
+        </div>
+      }
+    >
+      <RiderPageInner />
+    </Suspense>
+  );
+}
+
+function RiderPageInner() {
   const { user, logout } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const highlightId = searchParams.get("order");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [payTask, setPayTask] = useState<Task | null>(null);
+  const [shareLocation, setShareLocation] = useState(true);
+  const [lastPing, setLastPing] = useState<string>("");
+  const [nativeHint, setNativeHint] = useState("");
+  const [pendingOffline, setPendingOffline] = useState(0);
+  const pingTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -54,17 +79,98 @@ export default function RiderPage() {
     setError("");
     try {
       setTasks(await riderApi.fetchRunSheet());
+      setPendingOffline(queueLength());
     } catch {
       setError("Couldn’t load today’s tasks. Pull to refresh or try again.");
+      setPendingOffline(queueLength());
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => {
-    load();
+  const syncOffline = useCallback(async () => {
+    const result = await flushQueue({
+      orderStatus: (orderId, status) => riderApi.updateOrderStatus(orderId, status),
+      location: (body) => riderApi.pingLocation(body),
+    });
+    setPendingOffline(result.remaining);
+    if (result.flushed > 0) await load(true);
   }, [load]);
+
+  useEffect(() => {
+    void load().then(() => syncOffline());
+  }, [load, syncOffline]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      void syncOffline();
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [syncOffline]);
+
+  // Register FCM + open target order when notification is tapped
+  useEffect(() => {
+    if (!user) return;
+    setNativeHint(isNativeApp() ? "Android shell · push ready" : "Web / PWA mode");
+    void registerPushNotifications(
+      async (token) => {
+        try {
+          await riderApi.registerDevice(token, "android");
+        } catch {
+          /* ignore */
+        }
+      },
+      (payload) => {
+        const path = payload.path || "/rider/";
+        const q = payload.order_id ? `?order=${payload.order_id}` : "";
+        router.replace(`${path}${q}`);
+        void load(true);
+      },
+    );
+  }, [user, router, load]);
+
+  const pingOnce = useCallback(async (orderId?: number | null) => {
+    const point = await getCurrentPosition();
+    if (!point) return;
+    const body = {
+      lat: point.lat,
+      lng: point.lng,
+      accuracy: point.accuracy,
+      order_id: orderId ?? null,
+      recorded_at: point.recorded_at,
+    };
+    try {
+      await riderApi.pingLocation(body);
+      setLastPing(new Date().toLocaleTimeString());
+    } catch {
+      enqueueLocation(body);
+      setPendingOffline(queueLength());
+    }
+  }, []);
+
+  // Share GPS every 20s while rider has active tasks and sharing is on
+  useEffect(() => {
+    const active = shareLocation && tasks.length > 0;
+    void keepAwake(active && isNativeApp());
+
+    if (pingTimer.current) {
+      clearInterval(pingTimer.current);
+      pingTimer.current = null;
+    }
+    if (!active) return;
+
+    void pingOnce(tasks[0]?.id ?? null);
+    pingTimer.current = setInterval(() => {
+      void pingOnce(tasks[0]?.id ?? null);
+    }, 20000);
+
+    return () => {
+      if (pingTimer.current) clearInterval(pingTimer.current);
+      void keepAwake(false);
+    };
+  }, [shareLocation, tasks, pingOnce]);
 
   const pickups = tasks.filter((t) => t.type === "PICKUP");
   const deliveries = tasks.filter((t) => t.type === "DELIVERY");
@@ -72,8 +178,14 @@ export default function RiderPage() {
   async function advance(task: Task) {
     const next = task.type === "PICKUP" ? PICKUP_NEXT[task.status] : DELIVERY_NEXT[task.status];
     if (!next) return;
-    await riderApi.updateOrderStatus(task.id, next.status);
-    load(true);
+    try {
+      await riderApi.updateOrderStatus(task.id, next.status);
+      await load(true);
+    } catch {
+      enqueueStatus(task.id, next.status);
+      setPendingOffline(queueLength());
+      setError("You’re offline — status saved and will sync when you’re back online.");
+    }
   }
 
   return (
@@ -110,10 +222,30 @@ export default function RiderPage() {
           </div>
         ) : (
           <>
-            <Button variant="secondary" disabled={refreshing} onClick={() => load(true)}>
-              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-              {refreshing ? "Refreshing…" : "Refresh"}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" disabled={refreshing} onClick={() => load(true)}>
+                <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </Button>
+              <Button
+                variant={shareLocation ? "success" : "secondary"}
+                onClick={() => setShareLocation((v) => !v)}
+              >
+                <Navigation className="h-4 w-4" />
+                {shareLocation ? "Location on" : "Location off"}
+              </Button>
+            </div>
+            <p className="text-xs text-muted">
+              {nativeHint}
+              {lastPing ? ` · Last GPS ${lastPing}` : ""}
+              {shareLocation && tasks.length > 0 ? " · Sharing while on a run (~20s)" : ""}
+              {pendingOffline > 0 ? ` · ${pendingOffline} queued offline` : ""}
+            </p>
+            {pendingOffline > 0 && (
+              <Button variant="secondary" size="sm" onClick={() => syncOffline()}>
+                Sync queued actions
+              </Button>
+            )}
             {error && <p className="text-sm text-danger">{error}</p>}
             {!tasks.length ? (
               <Card>
@@ -127,14 +259,26 @@ export default function RiderPage() {
                 {pickups.length > 0 && (
                   <Section title={`Pickups (${pickups.length})`}>
                     {pickups.map((t) => (
-                      <TaskCard key={t.id} task={t} onAdvance={() => advance(t)} onPay={() => setPayTask(t)} />
+                      <TaskCard
+                        key={t.id}
+                        task={t}
+                        highlight={highlightId === String(t.id)}
+                        onAdvance={() => advance(t)}
+                        onPay={() => setPayTask(t)}
+                      />
                     ))}
                   </Section>
                 )}
                 {deliveries.length > 0 && (
                   <Section title={`Deliveries (${deliveries.length})`}>
                     {deliveries.map((t) => (
-                      <TaskCard key={t.id} task={t} onAdvance={() => advance(t)} onPay={() => setPayTask(t)} />
+                      <TaskCard
+                        key={t.id}
+                        task={t}
+                        highlight={highlightId === String(t.id)}
+                        onAdvance={() => advance(t)}
+                        onPay={() => setPayTask(t)}
+                      />
                     ))}
                   </Section>
                 )}
@@ -169,17 +313,25 @@ function TaskCard({
   task,
   onAdvance,
   onPay,
+  highlight,
 }: {
   task: Task;
   onAdvance: () => void;
   onPay: () => void;
+  highlight?: boolean;
 }) {
   const isPickup = task.type === "PICKUP";
   const next = isPickup ? PICKUP_NEXT[task.status] : DELIVERY_NEXT[task.status];
   const needsPayment = !isPickup && task.payment_status !== "paid" && Number(task.total_amount) > 0;
 
   return (
-    <Card className={`border-l-4 ${isPickup ? "border-l-emerald-600" : "border-l-blue-600"}`}>
+    <Card
+      className={cn(
+        "border-l-4",
+        isPickup ? "border-l-emerald-600" : "border-l-blue-600",
+        highlight && "ring-2 ring-copper shadow-float",
+      )}
+    >
       <CardContent className="space-y-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div>

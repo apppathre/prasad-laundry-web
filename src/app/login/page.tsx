@@ -3,13 +3,12 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, LogIn } from "lucide-react";
+import { Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { getRememberPreference } from "@/lib/authStorage";
 import { roleHome } from "@/lib/roleHome";
-import BrandLogo from "@/components/BrandLogo";
-import ThemeToggle from "@/components/ThemeToggle";
+import AuthShell from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import SystemStatus from "@/components/SystemStatus";
@@ -19,8 +18,14 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    setRemember(getRememberPreference());
+  }, []);
 
   useEffect(() => {
     if (!loading && isAuthenticated && user) {
@@ -33,7 +38,7 @@ export default function LoginPage() {
     setError("");
     setSubmitting(true);
     try {
-      const next = await login(email.trim(), password);
+      const next = await login(email.trim(), password, remember);
       router.replace(`${roleHome(next.role)}/`);
     } catch (err: unknown) {
       const ax = err as { response?: { data?: { message?: string; errors?: { email?: string[] } } } };
@@ -48,73 +53,77 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="sw-gradient flex min-h-dvh items-center justify-center p-4">
-      <div className="absolute right-4 top-4">
-        <ThemeToggle compact />
-      </div>
-      <div className="w-full max-w-md space-y-4">
-        <div className="space-y-2 text-center">
-          <BrandLogo className="mx-auto h-[4.5rem] max-w-[280px]" />
-          <p className="text-sm text-muted">Clean clothes, doorstep pickup</p>
+    <AuthShell
+      title="Sign in"
+      subtitle="Enter your email and password to continue"
+      imageSrc="/landing/hero.jpg"
+      footer={
+        <p className="text-center text-sm text-muted">
+          New client?{" "}
+          <Link href="/register/" className="font-semibold text-copper hover:underline">
+            Create account
+          </Link>
+        </p>
+      }
+    >
+      <form className="space-y-3.5" onSubmit={onSubmit}>
+        <div>
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
         </div>
-
-        <Card className="shadow-float border-border/80">
-          <CardHeader className="space-y-1 pb-3">
-            <CardTitle className="font-display text-xl">Sign in</CardTitle>
-            <CardDescription>One login — we open the right workspace for you</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="mb-4 flex flex-wrap justify-center gap-2 text-[11px] font-semibold">
-              <span className="rounded-full border border-border bg-background/80 px-2.5 py-1 text-muted shadow-sm">
-                Client app
-              </span>
-              <span className="rounded-full border border-border bg-background/80 px-2.5 py-1 text-muted shadow-sm">
-                Rider run sheet
-              </span>
-              <span className="rounded-full border border-copper/30 bg-copper/10 px-2.5 py-1 text-copper shadow-sm">
-                Admin console
-              </span>
-            </div>
-            <form className="space-y-3" onSubmit={onSubmit}>
-              <div>
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete="current-password"
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-              {error && <p className="text-sm text-danger">{error}</p>}
-              <Button type="submit" size="lg" disabled={submitting}>
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
-                Sign in
-              </Button>
-            </form>
-            <p className="mt-4 text-center text-sm text-muted">
-              New client?{" "}
-              <Link href="/register/" className="font-semibold text-copper">
-                Create account
-              </Link>
-            </p>
-            <SystemStatus />
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <Label htmlFor="password" className="mb-0">
+              Password
+            </Label>
+            <Link href="/forgot-password/" className="text-xs font-semibold text-copper hover:underline">
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              className="pr-11"
+            />
+            <button
+              type="button"
+              className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted hover:text-foreground"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+        <label className="flex items-center gap-2 text-sm text-muted">
+          <input
+            type="checkbox"
+            className="h-4 w-4 rounded border-border accent-copper"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+          />
+          Remember me
+        </label>
+        {error && <p className="text-sm text-danger">{error}</p>}
+        <Button type="submit" size="lg" disabled={submitting}>
+          {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
+          Sign in
+        </Button>
+      </form>
+      <SystemStatus />
+    </AuthShell>
   );
 }

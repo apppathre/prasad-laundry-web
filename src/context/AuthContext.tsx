@@ -9,7 +9,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, TOKEN_KEY, USER_KEY } from "@/lib/api";
+import { api } from "@/lib/api";
+import {
+  clearAuth,
+  getAuthToken,
+  getStoredUserJson,
+  persistAuth,
+  persistUserOnly,
+} from "@/lib/authStorage";
 
 export type AuthUser = {
   id: number;
@@ -27,7 +34,7 @@ type AuthContextValue = {
   loading: boolean;
   isAuthenticated: boolean;
   clientType: string;
-  login: (email: string, password: string) => Promise<AuthUser>;
+  login: (email: string, password: string, remember?: boolean) => Promise<AuthUser>;
   register: (payload: Record<string, unknown>) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshMe: () => Promise<AuthUser | null>;
@@ -40,24 +47,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => {
     if (typeof window === "undefined") return null;
     try {
-      const raw = localStorage.getItem(USER_KEY);
+      const raw = getStoredUserJson();
       return raw ? (JSON.parse(raw) as AuthUser) : null;
     } catch {
       return null;
     }
   });
   const [loading, setLoading] = useState(
-    typeof window !== "undefined" && !!localStorage.getItem(TOKEN_KEY),
+    typeof window !== "undefined" && !!getAuthToken(),
   );
 
   const persistUser = useCallback((next: AuthUser | null) => {
     setUser(next);
-    if (next) localStorage.setItem(USER_KEY, JSON.stringify(next));
-    else localStorage.removeItem(USER_KEY);
+    if (next) persistUserOnly(JSON.stringify(next));
+    else clearAuth();
   }, []);
 
   const refreshMe = useCallback(async () => {
-    const token = localStorage.getItem(TOKEN_KEY);
+    const token = getAuthToken();
     if (!token) {
       setLoading(false);
       return null;
@@ -67,8 +74,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       persistUser(data);
       return data as AuthUser;
     } catch {
-      localStorage.removeItem(TOKEN_KEY);
-      persistUser(null);
+      clearAuth();
+      setUser(null);
       return null;
     } finally {
       setLoading(false);
@@ -76,29 +83,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [persistUser]);
 
   useEffect(() => {
-    if (localStorage.getItem(TOKEN_KEY)) refreshMe();
+    if (getAuthToken()) refreshMe();
     else setLoading(false);
   }, [refreshMe]);
 
   const login = useCallback(
-    async (email: string, password: string) => {
-      const { data } = await api.post("/auth/login", { email, password });
-      localStorage.setItem(TOKEN_KEY, data.token);
-      persistUser(data.user);
+    async (email: string, password: string, remember = true) => {
+      const { data } = await api.post("/auth/login", { email, password, remember });
+      persistAuth(data.token, JSON.stringify(data.user), remember);
+      setUser(data.user as AuthUser);
       return data.user as AuthUser;
     },
-    [persistUser],
+    [],
   );
 
-  const register = useCallback(
-    async (payload: Record<string, unknown>) => {
-      const { data } = await api.post("/auth/register", payload);
-      localStorage.setItem(TOKEN_KEY, data.token);
-      persistUser(data.user);
-      return data.user as AuthUser;
-    },
-    [persistUser],
-  );
+  const register = useCallback(async (payload: Record<string, unknown>) => {
+    const { data } = await api.post("/auth/register", payload);
+    persistAuth(data.token, JSON.stringify(data.user), true);
+    setUser(data.user as AuthUser);
+    return data.user as AuthUser;
+  }, []);
 
   const logout = useCallback(async () => {
     try {
@@ -106,9 +110,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
-    localStorage.removeItem(TOKEN_KEY);
-    persistUser(null);
-  }, [persistUser]);
+    clearAuth();
+    setUser(null);
+  }, []);
 
   const verifyPhone = useCallback(
     async (phone: string, otp: string) => {
@@ -123,7 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       loading,
-      isAuthenticated: !!user && typeof window !== "undefined" && !!localStorage.getItem(TOKEN_KEY),
+      isAuthenticated: !!user && typeof window !== "undefined" && !!getAuthToken(),
       clientType:
         user?.client_profile?.client_type || user?.clientProfile?.client_type || "retail",
       login,

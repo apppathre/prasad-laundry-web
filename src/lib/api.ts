@@ -1,7 +1,7 @@
 import axios from "axios";
+import { clearAuth, getAuthToken, TOKEN_KEY, USER_KEY } from "@/lib/authStorage";
 
-export const TOKEN_KEY = "sw_token";
-export const USER_KEY = "sw_user";
+export { TOKEN_KEY, USER_KEY };
 
 const baseURL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000/api/v1";
@@ -16,7 +16,7 @@ export const api = axios.create({
 
 api.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
-    const token = localStorage.getItem(TOKEN_KEY);
+    const token = getAuthToken();
     if (token) config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -30,8 +30,7 @@ api.interceptors.response.use(
       error.response?.status === 401 &&
       !error.config?.url?.includes("/auth/login")
     ) {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(USER_KEY);
+      clearAuth();
       if (!window.location.pathname.startsWith("/login")) {
         window.location.assign("/login/");
       }
@@ -72,6 +71,7 @@ export const adminApi = {
     api.post("/admin/settlements", body).then((r) => r.data),
   settings: () => api.get("/admin/settings").then((r) => r.data),
   updateSettings: (body: unknown) => api.put("/admin/settings", body).then((r) => r.data),
+  riderLocations: () => api.get("/admin/rider-locations").then((r) => r.data),
   menus: () => api.get("/admin/menus").then((r) => r.data),
   storeMenu: (body: unknown) => api.post("/admin/menus", body).then((r) => r.data),
   destroyMenu: (id: number | string) =>
@@ -80,8 +80,17 @@ export const adminApi = {
     api.post("/admin/menus/sync-role", body).then((r) => r.data),
 };
 
-/** Secure image upload (jpg/png/webp, max 5MB). Returns public URL. */
-export async function uploadMedia(file: File, purpose: "weight_photo" | "item_image" | "service_icon" | "other" = "other") {
+export type MediaPurpose =
+  | "weight_photo"
+  | "item_image"
+  | "service_icon"
+  | "brand_logo_light"
+  | "brand_logo_dark"
+  | "brand_favicon"
+  | "other";
+
+/** Secure image upload (jpg/png/webp/ico, max 5MB). Returns public URL. */
+export async function uploadMedia(file: File, purpose: MediaPurpose = "other") {
   const body = new FormData();
   body.append("file", file);
   body.append("purpose", purpose);
@@ -108,4 +117,22 @@ export const riderApi = {
     const { data } = await api.post("/payments/upi-qr", { order_id: orderId });
     return data;
   },
+  registerDevice: async (token: string, platform: "android" | "ios" | "web" = "android") => {
+    const { data } = await api.post("/devices/register", { token, platform, app: "rider" });
+    return data;
+  },
+  pingLocation: async (body: {
+    lat: number;
+    lng: number;
+    accuracy?: number | null;
+    order_id?: number | null;
+    recorded_at?: string;
+  }) => {
+    const { data } = await api.post("/rider/location", body);
+    return data;
+  },
+};
+
+export const deviceApi = {
+  latestRiderLocations: () => api.get("/admin/rider-locations").then((r) => r.data),
 };
