@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   Banknote,
   Boxes,
   ChevronDown,
@@ -54,6 +55,7 @@ const mastersNav: NavItem[] = [
 
 const systemNav: NavItem[] = [
   { href: "/admin/settings/", label: "Settings", icon: Settings, hint: "Brand, site & bank" },
+  { href: "/admin/health/", label: "Server health", icon: Activity, hint: "DB & table updates" },
   { href: "/admin/menus/", label: "Menus", icon: ListTree, hint: "Nav metadata" },
 ];
 

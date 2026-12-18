@@ -78,6 +78,9 @@ export const adminApi = {
     api.delete(`/admin/menus/${id}`).then((r) => r.data),
   syncMenuRole: (body: unknown) =>
     api.post("/admin/menus/sync-role", body).then((r) => r.data),
+  serverHealth: () => api.get("/admin/server-health").then((r) => r.data),
+  applyMigrations: () =>
+    api.post("/admin/server-health/migrate", { confirm: true }).then((r) => r.data),
 };
 
 export type MediaPurpose =
