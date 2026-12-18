@@ -13,6 +13,9 @@ These live on the **API server**, not in the Next.js `out/` folder:
 
 **Rule:** When updating Laravel code on Hostinger, **never delete** `storage/app/public` (or the whole `storage/` tree). Only replace application code (`app/`, `routes/`, etc.). Keep `php artisan storage:link` so `/storage/...` URLs keep working.
 
+**Also:** Keep Hostinger “delete files not in repo” **OFF**. Uploads and `.env` are gitignored on purpose.  
+**`.htaccess`:** stays **in git** (`public/.htaccess`) so each API deploy restores the correct Laravel rewrite file (Hostinger defaults break `/api/v1/...`).
+
 Admin logos shown in the app come from those API URLs once you upload + save in **Admin → Settings → Brand**. Default packaged logos are only fallbacks.
 
 ## Packaged with the web build (can be replaced on UI deploy)
