@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { adminQuickLinks } from "@/components/admin/adminNavModel";
+import { SerialBadge } from "@/components/admin/AdminListUi";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -119,10 +120,13 @@ export default function AdminDashboardPage() {
           </Card>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {locations.slice(0, 6).map((loc) => (
+            {locations.slice(0, 6).map((loc, i) => (
               <Card key={loc.rider_id}>
                 <CardContent className="space-y-1 p-4">
-                  <p className="font-semibold">{loc.rider_name || `Rider #${loc.rider_id}`}</p>
+                  <p className="flex items-center gap-2 font-semibold">
+                    <SerialBadge n={i + 1} />
+                    {loc.rider_name || `Rider #${loc.rider_id}`}
+                  </p>
                   <p className="flex items-center gap-1.5 text-xs text-muted">
                     <MapPin className="h-3.5 w-3.5 text-copper" />
                     {loc.lat.toFixed(5)}, {loc.lng.toFixed(5)}

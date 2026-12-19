@@ -5,9 +5,12 @@ import { adminApi } from "@/lib/api";
 import {
   AdminEmptyState,
   AdminPageHeader,
+  AdminPager,
   AdminRecordCard,
   AdminSearchField,
+  SerialBadge,
   matchesQuery,
+  useAdminPager,
 } from "@/components/admin/AdminListUi";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,6 +44,8 @@ export default function Page() {
       ),
     [data, query],
   );
+  const ledgerPager = useAdminPager(ledgers, query);
+  const invoicePager = useAdminPager(invoices, query);
 
   if (!data) return <Skeleton className="h-64 w-full" />;
 
@@ -52,13 +57,14 @@ export default function Page() {
       <div>
         <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-muted">Ledgers ({ledgers.length})</h2>
         {ledgers.length === 0 ? (
-          <AdminEmptyState text="No ledger rows." />
+          <AdminEmptyState text={query ? "No ledger rows match this search." : "No ledger rows."} />
         ) : (
           <>
             <div className="space-y-2 md:hidden">
-              {ledgers.map((l) => (
+              {ledgerPager.rows.map((l, i) => (
                 <AdminRecordCard
                   key={String(l.id)}
+                  serial={ledgerPager.serial(i)}
                   title={String((l.client as { user?: { name?: string } })?.user?.name || l.client_id)}
                   meta={`${String(l.transaction_type)} · ₹${Number(l.amount).toFixed(2)}`}
                 >
@@ -71,6 +77,7 @@ export default function Page() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b bg-background/60 text-left text-xs uppercase text-muted">
+                      <th className="px-4 py-3">S.No.</th>
                       <th className="px-4 py-3">Client</th>
                       <th className="px-4 py-3">Type</th>
                       <th className="px-4 py-3">Amount</th>
@@ -78,8 +85,11 @@ export default function Page() {
                     </tr>
                   </thead>
                   <tbody>
-                    {ledgers.map((l) => (
+                    {ledgerPager.rows.map((l, i) => (
                       <tr key={String(l.id)} className="border-b last:border-0">
+                        <td className="px-4 py-3">
+                          <SerialBadge n={ledgerPager.serial(i)} />
+                        </td>
                         <td className="px-4 py-3">
                           {String((l.client as { user?: { name?: string } })?.user?.name || l.client_id)}
                         </td>
@@ -92,6 +102,16 @@ export default function Page() {
                 </table>
               </CardContent>
             </Card>
+            <div className="mt-2">
+              <AdminPager
+                page={ledgerPager.page}
+                pageCount={ledgerPager.pageCount}
+                from={ledgerPager.from}
+                to={ledgerPager.to}
+                total={ledgerPager.total}
+                onPage={ledgerPager.setPage}
+              />
+            </div>
           </>
         )}
       </div>
@@ -99,13 +119,14 @@ export default function Page() {
       <div>
         <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-muted">Invoices ({invoices.length})</h2>
         {invoices.length === 0 ? (
-          <AdminEmptyState text="No invoices." />
+          <AdminEmptyState text={query ? "No invoices match this search." : "No invoices."} />
         ) : (
           <>
             <div className="space-y-2 md:hidden">
-              {invoices.map((inv) => (
+              {invoicePager.rows.map((inv, i) => (
                 <AdminRecordCard
                   key={String(inv.id)}
+                  serial={invoicePager.serial(i)}
                   title={String(inv.invoice_number)}
                   meta={`Order ${String((inv.order as { order_number?: string })?.order_number || inv.order_id)}`}
                 >
@@ -118,14 +139,18 @@ export default function Page() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b bg-background/60 text-left text-xs uppercase text-muted">
+                      <th className="px-4 py-3">S.No.</th>
                       <th className="px-4 py-3">Invoice</th>
                       <th className="px-4 py-3">Order</th>
                       <th className="px-4 py-3">Total</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {invoices.map((inv) => (
+                    {invoicePager.rows.map((inv, i) => (
                       <tr key={String(inv.id)} className="border-b last:border-0">
+                        <td className="px-4 py-3">
+                          <SerialBadge n={invoicePager.serial(i)} />
+                        </td>
                         <td className="px-4 py-3">{String(inv.invoice_number)}</td>
                         <td className="px-4 py-3">
                           {String((inv.order as { order_number?: string })?.order_number || inv.order_id)}
@@ -137,6 +162,16 @@ export default function Page() {
                 </table>
               </CardContent>
             </Card>
+            <div className="mt-2">
+              <AdminPager
+                page={invoicePager.page}
+                pageCount={invoicePager.pageCount}
+                from={invoicePager.from}
+                to={invoicePager.to}
+                total={invoicePager.total}
+                onPage={invoicePager.setPage}
+              />
+            </div>
           </>
         )}
       </div>

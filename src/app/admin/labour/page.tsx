@@ -5,9 +5,12 @@ import { adminApi } from "@/lib/api";
 import {
   AdminEmptyState,
   AdminPageHeader,
+  AdminPager,
   AdminRecordCard,
   AdminSearchField,
+  SerialBadge,
   matchesQuery,
+  useAdminPager,
 } from "@/components/admin/AdminListUi";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -55,6 +58,7 @@ export default function Page() {
     () => (sheet?.employees || []).filter((e) => matchesQuery(query, [e.name])),
     [sheet, query],
   );
+  const pager = useAdminPager(employees, `${date}|${query}`);
 
   if (loading && !sheet) return <Skeleton className="h-64 w-full" />;
 
@@ -106,13 +110,14 @@ export default function Page() {
       <AdminSearchField value={query} onChange={setQuery} placeholder="Search employee…" />
 
       {employees.length === 0 ? (
-        <AdminEmptyState text="No employees on this sheet." />
+        <AdminEmptyState text={query ? "No employees match this search." : "No employees on this sheet."} />
       ) : (
         <>
           <div className="space-y-2 md:hidden">
-            {employees.map((e) => (
+            {pager.rows.map((e, i) => (
               <AdminRecordCard
                 key={e.id}
+                serial={pager.serial(i)}
                 title={e.name}
                 meta={`Payable ₹${Number(sheet?.attendance?.[e.id]?.day_payable || 0).toFixed(2)}`}
               >
@@ -142,6 +147,7 @@ export default function Page() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-background/60 text-left text-xs uppercase text-muted">
+                    <th className="px-4 py-3">S.No.</th>
                     <th className="px-4 py-3">Employee</th>
                     <th className="px-4 py-3">Attendance</th>
                     <th className="px-4 py-3">Payable</th>
@@ -149,8 +155,11 @@ export default function Page() {
                   </tr>
                 </thead>
                 <tbody>
-                  {employees.map((e) => (
+                  {pager.rows.map((e, i) => (
                     <tr key={e.id} className="border-b last:border-0">
+                      <td className="px-4 py-3">
+                        <SerialBadge n={pager.serial(i)} />
+                      </td>
                       <td className="px-4 py-3 font-semibold">{e.name}</td>
                       <td className="px-4 py-3">
                         <select
@@ -178,6 +187,14 @@ export default function Page() {
               </table>
             </CardContent>
           </Card>
+          <AdminPager
+            page={pager.page}
+            pageCount={pager.pageCount}
+            from={pager.from}
+            to={pager.to}
+            total={pager.total}
+            onPage={pager.setPage}
+          />
         </>
       )}
     </div>

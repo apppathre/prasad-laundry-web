@@ -5,9 +5,12 @@ import { adminApi } from "@/lib/api";
 import {
   AdminEmptyState,
   AdminPageHeader,
+  AdminPager,
   AdminRecordCard,
   AdminSearchField,
+  SerialBadge,
   matchesQuery,
+  useAdminPager,
 } from "@/components/admin/AdminListUi";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,7 +30,8 @@ export default function Page() {
     setLoading(true);
     try {
       const res = await adminApi.orders();
-      const list = res.data?.data || res.data || [];
+      const payload = res.data;
+      const list = Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : [];
       setOrders(list);
       setRiders(res.riders || []);
       setStatuses(res.statuses || []);
@@ -55,6 +59,7 @@ export default function Page() {
       }),
     [orders, query, statusFilter],
   );
+  const pager = useAdminPager(filtered, `${query}|${statusFilter}`);
 
   async function saveOrder(id: number) {
     await adminApi.updateOrder(id, {
@@ -126,11 +131,12 @@ export default function Page() {
       ) : (
         <>
           <div className="space-y-2 md:hidden">
-            {filtered.map((o) => {
+            {pager.rows.map((o, i) => {
               const id = Number(o.id);
               return (
                 <AdminRecordCard
                   key={id}
+                  serial={pager.serial(i)}
                   title={String(o.order_number)}
                   meta={`${String((o.client as { user?: { name?: string } })?.user?.name || "—")} · ${String(o.status).replace(/_/g, " ")}`}
                 >
@@ -145,16 +151,20 @@ export default function Page() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-background/60 text-left text-xs uppercase text-muted">
+                    <th className="px-4 py-3">S.No.</th>
                     <th className="px-4 py-3">Order</th>
                     <th className="px-4 py-3">Client</th>
                     <th className="px-4 py-3">Update</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((o) => {
+                  {pager.rows.map((o, i) => {
                     const id = Number(o.id);
                     return (
                       <tr key={id} className="border-b last:border-0">
+                        <td className="px-4 py-3">
+                          <SerialBadge n={pager.serial(i)} />
+                        </td>
                         <td className="px-4 py-3 font-semibold">{String(o.order_number)}</td>
                         <td className="px-4 py-3">
                           {String((o.client as { user?: { name?: string } })?.user?.name || "—")}
@@ -169,6 +179,14 @@ export default function Page() {
               </table>
             </CardContent>
           </Card>
+          <AdminPager
+            page={pager.page}
+            pageCount={pager.pageCount}
+            from={pager.from}
+            to={pager.to}
+            total={pager.total}
+            onPage={pager.setPage}
+          />
         </>
       )}
     </div>
