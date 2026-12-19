@@ -1,7 +1,14 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { adminApi } from "@/lib/api";
+import {
+  AdminEmptyState,
+  AdminPageHeader,
+  AdminRecordCard,
+  AdminSearchField,
+  matchesQuery,
+} from "@/components/admin/AdminListUi";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +21,7 @@ export default function Page() {
   const [form, setForm] = useState({ rider_id: "", collected_amount: "", deposited_amount: "" });
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
+  const [query, setQuery] = useState("");
 
   async function load() {
     setLoading(true);
@@ -32,6 +40,14 @@ export default function Page() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const filtered = useMemo(
+    () =>
+      rows.filter((s) =>
+        matchesQuery(query, [(s.rider as { name?: string })?.name || s.rider_id, s.collected_amount, s.deposited_amount]),
+      ),
+    [rows, query],
+  );
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     await adminApi.storeSettlement({
@@ -48,16 +64,17 @@ export default function Page() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold">Rider settlements</h1>
-        <p className="text-sm text-muted">Cash collected vs deposited</p>
-      </div>
+      <AdminPageHeader title="Rider settlements" sub="Cash collected vs deposited" count={filtered.length} />
       <Card>
-        <CardContent className="space-y-3 p-5">
-          <form className="grid gap-3 md:grid-cols-4" onSubmit={onSubmit}>
+        <CardContent className="space-y-3 p-4 sm:p-5">
+          <form className="grid gap-3 sm:grid-cols-2 md:grid-cols-4" onSubmit={onSubmit}>
             <div>
               <Label>Rider</Label>
-              <select className="flex h-11 w-full rounded-xl border px-3 text-sm" value={form.rider_id} onChange={(e) => setForm({ ...form, rider_id: e.target.value })}>
+              <select
+                className="flex h-11 w-full rounded-xl border px-3 text-sm"
+                value={form.rider_id}
+                onChange={(e) => setForm({ ...form, rider_id: e.target.value })}
+              >
                 {riders.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}
@@ -67,43 +84,77 @@ export default function Page() {
             </div>
             <div>
               <Label>Collected</Label>
-              <Input type="number" step="0.01" required value={form.collected_amount} onChange={(e) => setForm({ ...form, collected_amount: e.target.value })} />
+              <Input
+                type="number"
+                step="0.01"
+                required
+                value={form.collected_amount}
+                onChange={(e) => setForm({ ...form, collected_amount: e.target.value })}
+              />
             </div>
             <div>
               <Label>Deposited</Label>
-              <Input type="number" step="0.01" required value={form.deposited_amount} onChange={(e) => setForm({ ...form, deposited_amount: e.target.value })} />
+              <Input
+                type="number"
+                step="0.01"
+                required
+                value={form.deposited_amount}
+                onChange={(e) => setForm({ ...form, deposited_amount: e.target.value })}
+              />
             </div>
             <div className="flex items-end">
-              <Button type="submit">Confirm</Button>
+              <Button type="submit" className="w-full">
+                Confirm
+              </Button>
             </div>
           </form>
           {msg && <p className="text-sm text-success">{msg}</p>}
         </CardContent>
       </Card>
-      <Card>
-        <CardContent className="overflow-x-auto p-0">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left text-xs uppercase text-muted">
-                <th className="px-4 py-3">Rider</th>
-                <th className="px-4 py-3">Collected</th>
-                <th className="px-4 py-3">Deposited</th>
-                <th className="px-4 py-3">Discrepancy</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((s) => (
-                <tr key={String(s.id)} className="border-b">
-                  <td className="px-4 py-3">{String((s.rider as { name?: string })?.name || s.rider_id)}</td>
-                  <td className="px-4 py-3">₹{Number(s.collected_amount).toFixed(2)}</td>
-                  <td className="px-4 py-3">₹{Number(s.deposited_amount).toFixed(2)}</td>
-                  <td className="px-4 py-3">₹{Number(s.discrepancy).toFixed(2)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
+
+      <AdminSearchField value={query} onChange={setQuery} placeholder="Search rider…" />
+
+      {filtered.length === 0 ? (
+        <AdminEmptyState text="No settlements yet." />
+      ) : (
+        <>
+          <div className="space-y-2 md:hidden">
+            {filtered.map((s) => (
+              <AdminRecordCard
+                key={String(s.id)}
+                title={String((s.rider as { name?: string })?.name || s.rider_id)}
+                meta={`Collected ₹${Number(s.collected_amount).toFixed(2)} · Deposited ₹${Number(s.deposited_amount).toFixed(2)}`}
+              >
+                <p className="text-sm font-semibold">Discrepancy ₹{Number(s.discrepancy).toFixed(2)}</p>
+              </AdminRecordCard>
+            ))}
+          </div>
+          <Card className="hidden md:block">
+            <CardContent className="overflow-x-auto p-0">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-background/60 text-left text-xs uppercase text-muted">
+                    <th className="px-4 py-3">Rider</th>
+                    <th className="px-4 py-3">Collected</th>
+                    <th className="px-4 py-3">Deposited</th>
+                    <th className="px-4 py-3">Discrepancy</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((s) => (
+                    <tr key={String(s.id)} className="border-b last:border-0">
+                      <td className="px-4 py-3">{String((s.rider as { name?: string })?.name || s.rider_id)}</td>
+                      <td className="px-4 py-3">₹{Number(s.collected_amount).toFixed(2)}</td>
+                      <td className="px-4 py-3">₹{Number(s.deposited_amount).toFixed(2)}</td>
+                      <td className="px-4 py-3">₹{Number(s.discrepancy).toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        </>
+      )}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { adminApi } from "@/lib/api";
-import { adminQuickLinks } from "@/components/admin/AdminNav";
+import { adminQuickLinks } from "@/components/admin/adminNavModel";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";

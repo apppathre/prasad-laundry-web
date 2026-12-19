@@ -3,73 +3,22 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ChevronDown } from "lucide-react";
 import {
-  Activity,
-  Banknote,
-  Boxes,
-  ChevronDown,
-  ClipboardList,
-  Factory,
-  LayoutDashboard,
-  ListTree,
-  MapPin,
-  Package,
-  Ruler,
-  Settings,
-  Shirt,
-  Tags,
-  Users,
-  UserCog,
-  Wallet,
-} from "lucide-react";
+  dailyNav,
+  isAdminNavActive,
+  mastersNav,
+  systemNav,
+} from "@/components/admin/adminNavModel";
 import { cn } from "@/lib/utils";
+import type { AdminNavItem } from "@/components/admin/adminNavModel";
 
-type NavItem = {
-  href: string;
-  label: string;
-  hint?: string;
-  end?: boolean;
-  icon: React.ComponentType<{ className?: string }>;
-};
-
-/** Everyday work — keep at the top, always visible */
-const dailyNav: NavItem[] = [
-  { href: "/admin/", label: "Dashboard", end: true, icon: LayoutDashboard, hint: "Today at a glance" },
-  { href: "/admin/orders/", label: "Orders", icon: ClipboardList, hint: "Assign & track" },
-  { href: "/admin/plant/", label: "Plant floor", icon: Factory, hint: "Wash queues" },
-  { href: "/admin/clients/", label: "Clients", icon: Users, hint: "Retail & commercial" },
-  { href: "/admin/labour/", label: "Labour sheet", icon: ClipboardList, hint: "Attendance & pay" },
-  { href: "/admin/settlements/", label: "Settlements", icon: Banknote, hint: "Rider cash" },
-  { href: "/admin/riders/", label: "Rider map", icon: MapPin, hint: "Live last-seen GPS" },
-  { href: "/admin/accounts/", label: "Accounts", icon: Wallet, hint: "Money overview" },
-];
-
-/** Setup / masters — used less often, grouped together */
-const mastersNav: NavItem[] = [
-  { href: "/admin/services/", label: "Services", icon: Shirt, hint: "Wash, iron…" },
-  { href: "/admin/items/", label: "Items", icon: Package, hint: "Shirt, sari…" },
-  { href: "/admin/units/", label: "Units", icon: Ruler, hint: "Pcs, kg…" },
-  { href: "/admin/rates/", label: "Rates", icon: Tags, hint: "Retail & commercial" },
-  { href: "/admin/employees/", label: "Employees", icon: UserCog, hint: "Plant staff" },
-];
-
-const systemNav: NavItem[] = [
-  { href: "/admin/settings/", label: "Settings", icon: Settings, hint: "Brand, site & bank" },
-  { href: "/admin/health/", label: "Server health", icon: Activity, hint: "DB & table updates" },
-  { href: "/admin/menus/", label: "Menus", icon: ListTree, hint: "Nav metadata" },
-];
-
-function isActive(pathname: string, item: NavItem) {
-  if (item.end) return pathname === "/admin" || pathname === "/admin/";
-  return pathname.startsWith(item.href.replace(/\/$/, ""));
+function groupHasActive(pathname: string, items: AdminNavItem[]) {
+  return items.some((item) => isAdminNavActive(pathname, item));
 }
 
-function groupHasActive(pathname: string, items: NavItem[]) {
-  return items.some((item) => isActive(pathname, item));
-}
-
-function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
-  const active = isActive(pathname, item);
+function NavLink({ item, pathname }: { item: AdminNavItem; pathname: string }) {
+  const active = isAdminNavActive(pathname, item);
   const Icon = item.icon;
   return (
     <Link
@@ -115,7 +64,7 @@ function CollapsibleGroup({
 }: {
   title: string;
   subtitle: string;
-  items: NavItem[];
+  items: AdminNavItem[];
   pathname: string;
   defaultOpen: boolean;
 }) {
@@ -196,12 +145,4 @@ export default function AdminNav() {
   );
 }
 
-/** Quick links used on the dashboard */
-export const adminQuickLinks = [
-  { href: "/admin/orders/", label: "Orders", icon: ClipboardList, tone: "copper" as const },
-  { href: "/admin/plant/", label: "Plant floor", icon: Factory, tone: "water" as const },
-  { href: "/admin/clients/", label: "Clients", icon: Users, tone: "navy" as const },
-  { href: "/admin/riders/", label: "Rider map", icon: MapPin, tone: "copper" as const },
-  { href: "/admin/labour/", label: "Labour", icon: Boxes, tone: "water" as const },
-  { href: "/admin/settlements/", label: "Settlements", icon: Banknote, tone: "navy" as const },
-];
+export { adminQuickLinks } from "@/components/admin/adminNavModel";

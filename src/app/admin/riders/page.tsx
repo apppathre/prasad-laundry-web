@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, MapPin, RefreshCw } from "lucide-react";
 import { adminApi } from "@/lib/api";
+import { AdminPageHeader } from "@/components/admin/AdminListUi";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -65,19 +66,17 @@ export default function AdminRidersPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight">Rider locations</h1>
-          <p className="text-sm text-muted">
-            Latest GPS from the Android/PWA run sheet
-            {updatedAt ? ` · refreshed ${updatedAt}` : ""}
-          </p>
-        </div>
-        <Button variant="secondary" disabled={refreshing} onClick={() => load(true)}>
-          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh
-        </Button>
-      </div>
+      <AdminPageHeader
+        title="Rider locations"
+        sub={`Latest GPS from the Android/PWA run sheet${updatedAt ? ` · refreshed ${updatedAt}` : ""}`}
+        count={locations.length}
+        actions={
+          <Button variant="secondary" disabled={refreshing} onClick={() => load(true)}>
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        }
+      />
 
       {error && <p className="text-sm text-danger">{error}</p>}
 

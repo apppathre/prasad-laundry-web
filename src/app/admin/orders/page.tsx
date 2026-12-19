@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { adminApi } from "@/lib/api";
+import {
+  AdminEmptyState,
+  AdminPageHeader,
+  AdminRecordCard,
+  AdminSearchField,
+  matchesQuery,
+} from "@/components/admin/AdminListUi";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,6 +20,8 @@ export default function Page() {
   const [drafts, setDrafts] = useState<Record<string, { status: string; rider_id: string }>>({});
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
 
   async function load() {
     setLoading(true);
@@ -36,85 +45,132 @@ export default function Page() {
     load();
   }, []);
 
+  const filtered = useMemo(
+    () =>
+      orders.filter((o) => {
+        const client = String((o.client as { user?: { name?: string } })?.user?.name || "");
+        const okQuery = matchesQuery(query, [o.order_number, o.status, client]);
+        const okStatus = !statusFilter || String(o.status) === statusFilter;
+        return okQuery && okStatus;
+      }),
+    [orders, query, statusFilter],
+  );
+
+  async function saveOrder(id: number) {
+    await adminApi.updateOrder(id, {
+      status: drafts[id]?.status,
+      rider_id: drafts[id]?.rider_id || null,
+    });
+    setMsg("Order updated.");
+    load();
+  }
+
+  function OrderControls({ id, currentStatus }: { id: number; currentStatus: string }) {
+    return (
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <select
+          className="h-11 w-full rounded-xl border border-border bg-card px-2 text-sm sm:h-10 sm:w-auto"
+          value={drafts[id]?.status || currentStatus}
+          onChange={(e) => setDrafts((d) => ({ ...d, [id]: { ...d[id], status: e.target.value } }))}
+        >
+          {statuses.map((s) => (
+            <option key={s} value={s}>
+              {s.replace(/_/g, " ")}
+            </option>
+          ))}
+        </select>
+        <select
+          className="h-11 w-full rounded-xl border border-border bg-card px-2 text-sm sm:h-10 sm:w-auto"
+          value={drafts[id]?.rider_id || ""}
+          onChange={(e) => setDrafts((d) => ({ ...d, [id]: { ...d[id], rider_id: e.target.value } }))}
+        >
+          <option value="">Rider</option>
+          {riders.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+        <Button size="sm" className="w-full sm:w-auto" onClick={() => saveOrder(id)}>
+          Save
+        </Button>
+      </div>
+    );
+  }
+
   if (loading) return <Skeleton className="h-64 w-full" />;
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold">Orders</h1>
-        <p className="text-sm text-muted">Assign riders and update status</p>
-      </div>
+      <AdminPageHeader title="Orders" sub="Assign riders and update status" count={filtered.length} />
       {msg && <p className="text-sm text-success">{msg}</p>}
-      <Card>
-        <CardContent className="overflow-x-auto p-0">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left text-xs uppercase text-muted">
-                <th className="px-4 py-3">Order</th>
-                <th className="px-4 py-3">Client</th>
-                <th className="px-4 py-3">Update</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => {
-                const id = Number(o.id);
-                return (
-                  <tr key={id} className="border-b">
-                    <td className="px-4 py-3 font-semibold">{String(o.order_number)}</td>
-                    <td className="px-4 py-3">
-                      {String((o.client as { user?: { name?: string } })?.user?.name || "—")}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-2">
-                        <select
-                          className="h-10 rounded-xl border px-2"
-                          value={drafts[id]?.status || String(o.status)}
-                          onChange={(e) =>
-                            setDrafts((d) => ({ ...d, [id]: { ...d[id], status: e.target.value } }))
-                          }
-                        >
-                          {statuses.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
-                        </select>
-                        <select
-                          className="h-10 rounded-xl border px-2"
-                          value={drafts[id]?.rider_id || ""}
-                          onChange={(e) =>
-                            setDrafts((d) => ({ ...d, [id]: { ...d[id], rider_id: e.target.value } }))
-                          }
-                        >
-                          <option value="">Rider</option>
-                          {riders.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.name}
-                            </option>
-                          ))}
-                        </select>
-                        <Button
-                          size="sm"
-                          onClick={async () => {
-                            await adminApi.updateOrder(id, {
-                              status: drafts[id]?.status,
-                              rider_id: drafts[id]?.rider_id || null,
-                            });
-                            setMsg("Order updated.");
-                            load();
-                          }}
-                        >
-                          Save
-                        </Button>
-                      </div>
-                    </td>
+
+      <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+        <AdminSearchField value={query} onChange={setQuery} placeholder="Search order or client…" />
+        <select
+          className="h-11 rounded-xl border border-border bg-card px-3 text-sm"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="">All statuses</option>
+          {statuses.map((s) => (
+            <option key={s} value={s}>
+              {s.replace(/_/g, " ")}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {filtered.length === 0 ? (
+        <AdminEmptyState text="No orders match this filter." />
+      ) : (
+        <>
+          <div className="space-y-2 md:hidden">
+            {filtered.map((o) => {
+              const id = Number(o.id);
+              return (
+                <AdminRecordCard
+                  key={id}
+                  title={String(o.order_number)}
+                  meta={`${String((o.client as { user?: { name?: string } })?.user?.name || "—")} · ${String(o.status).replace(/_/g, " ")}`}
+                >
+                  <OrderControls id={id} currentStatus={String(o.status)} />
+                </AdminRecordCard>
+              );
+            })}
+          </div>
+
+          <Card className="hidden md:block">
+            <CardContent className="overflow-x-auto p-0">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-background/60 text-left text-xs uppercase text-muted">
+                    <th className="px-4 py-3">Order</th>
+                    <th className="px-4 py-3">Client</th>
+                    <th className="px-4 py-3">Update</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
+                </thead>
+                <tbody>
+                  {filtered.map((o) => {
+                    const id = Number(o.id);
+                    return (
+                      <tr key={id} className="border-b last:border-0">
+                        <td className="px-4 py-3 font-semibold">{String(o.order_number)}</td>
+                        <td className="px-4 py-3">
+                          {String((o.client as { user?: { name?: string } })?.user?.name || "—")}
+                        </td>
+                        <td className="px-4 py-3">
+                          <OrderControls id={id} currentStatus={String(o.status)} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        </>
+      )}
     </div>
   );
 }
